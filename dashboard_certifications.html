@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maquette - Tableau de Bord de Suivi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.5);
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 15% auto;
+            padding: 24px;
+            border: 1px solid #888;
+            width: 80%;
+            max-width: 500px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+        .modal-close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <!-- Header -->
+        <header class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-900">Suivi des Certifications de Sécurité</h1>
+            <p class="text-gray-600 mt-1">Site de Saint-Paul – <span id="current-date"></span></p>
+        </header>
+
+        <!-- Key Indicators -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                <h2 class="text-sm font-medium text-gray-500">Visiteurs Formés (Aujourd'hui)</h2>
+                <p id="trained-today" class="text-4xl font-bold text-blue-600 mt-2">0</p>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                <h2 class="text-sm font-medium text-gray-500">À Renouveler (Prochains 30 jours)</h2>
+                <p id="to-renew" class="text-4xl font-bold text-orange-500 mt-2">0</p>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                <h2 class="text-sm font-medium text-gray-500">Certifications Expirées</h2>
+                <p id="expired" class="text-4xl font-bold text-red-600 mt-2">0</p>
+            </div>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200 mb-6">
+            <div class="flex flex-col sm:flex-row gap-4">
+                <div class="flex-grow">
+                    <input type="text" id="search-input" placeholder="Rechercher par nom, société..." class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                </div>
+                <div class="flex items-center gap-4">
+                     <select id="profile-filter" class="w-full sm:w-auto px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                        <option value="all">Tous les Profils</option>
+                        <option value="Chauffeur">Chauffeur</option>
+                        <option value="Prestataire">Prestataire</option>
+                        <option value="Visiteur">Visiteur</option>
+                    </select>
+                    <select id="status-filter" class="w-full sm:w-auto px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                        <option value="all">Tous les Statuts</option>
+                        <option value="Valide">Valide</option>
+                        <option value="À Renouveler">À Renouveler</option>
+                        <option value="Expiré">Expiré</option>
+                    </select>
+                </div>
+                 <button onclick="alert('Export en Excel simulé.')" class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition duration-200 shadow-sm">
+                    Exporter en Excel
+                </button>
+            </div>
+        </div>
+
+        <!-- Visitor List -->
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left text-gray-600">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-100">
+                        <tr>
+                            <th scope="col" class="px-6 py-3">Statut</th>
+                            <th scope="col" class="px-6 py-3">Nom du Visiteur</th>
+                            <th scope="col" class="px-6 py-3">Société</th>
+                            <th scope="col" class="px-6 py-3">Profil</th>
+                            <th scope="col" class="px-6 py-3">Date de Formation</th>
+                            <th scope="col" class="px-6 py-3 text-center">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="visitor-table-body">
+                        <!-- Rows will be dynamically inserted here -->
+                    </tbody>
+                </table>
+            </div>
+             <div id="no-results" class="hidden text-center p-8 text-gray-500">
+                Aucun résultat trouvé.
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Structure -->
+    <div id="action-modal" class="modal">
+      <div class="modal-content">
+        <span class="modal-close" onclick="closeModal()">&times;</span>
+        <h3 id="modal-title" class="text-xl font-bold mb-4">Titre</h3>
+        <p id="modal-text">Texte du modal.</p>
+        <div class="mt-6 text-right">
+             <button onclick="closeModal()" class="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 transition duration-200">Fermer</button>
+        </div>
+      </div>
+    </div>
+
+
+    <script>
+        // * FIX 2: Use window.onload for maximum robustness *
+        // This ensures the script only runs after the entire window, including all assets, is fully loaded.
+        window.onload = () => {
+
+            // --- DATA ---
+            const visitorData = [
+                { name: "Alain Térieur", company: "Transports Express", profile: "Chauffeur", date: "2025-07-15", status: "Valide" },
+                { name: "Alex Térieur", company: "CleanService Pro", profile: "Prestataire", date: "2025-03-02", status: "Valide" },
+                { name: "Eva Poré", company: "Logistique Rapide", profile: "Chauffeur", date: "2024-09-18", status: "À Renouveler" },
+                { name: "Jean Titouplin", company: "Gerflor (Interne)", profile: "Visiteur", date: "2025-08-29", status: "Valide" },
+                { name: "Marc Assin", company: "Camions de l'Est", profile: "Chauffeur", date: "2024-06-01", status: "Expiré" },
+                { name: "Paul Uchon", company: "Électricité Martin", profile: "Prestataire", date: "2024-09-25", status: "À Renouveler" },
+                { name: "Marie Vère", company: "Transports du Nord", profile: "Chauffeur", date: "2025-08-11", status: "Valide" },
+                { name: "Juste Leblanc", company: "Audit & Conseil", profile: "Visiteur", date: "2024-05-20", status: "Expiré" },
+                { name: "Sarah Fraichi", company: "Climatisation Plus", profile: "Prestataire", date: "2025-01-30", status: "Valide" },
+                { name: "Gérard Menfaim", company: "Le Bon Traiteur", profile: "Prestataire", date: "2024-10-05", status: "À Renouveler" },
+            ];
+
+            // --- ELEMENTS ---
+            const tableBody = document.getElementById('visitor-table-body');
+            const searchInput = document.getElementById('search-input');
+            const profileFilter = document.getElementById('profile-filter');
+            const statusFilter = document.getElementById('status-filter');
+            const noResultsDiv = document.getElementById('no-results');
+            const modal = document.getElementById('action-modal');
+            const modalTitle = document.getElementById('modal-title');
+            const modalText = document.getElementById('modal-text');
+
+            // --- MODAL ---
+            window.openModal = function(title, text) {
+                modalTitle.textContent = title;
+                modalText.textContent = text;
+                modal.style.display = "block";
+            }
+
+            window.closeModal = function() {
+                modal.style.display = "none";
+            }
+
+            window.onclick = function(event) {
+                if (event.target == modal) {
+                    closeModal();
+                }
+            }
+
+            // --- UTILS ---
+            const statusStyles = {
+                "Valide": { color: "green", text: "text-green-800", bg: "bg-green-100" },
+                "À Renouveler": { color: "orange", text: "text-orange-800", bg: "bg-orange-100" },
+                "Expiré": { color: "red", text: "text-red-800", bg: "bg-red-100" }
+            };
+
+            // --- LOGIC ---
+            function renderTable(data) {
+                tableBody.innerHTML = ''; // Clear table
+                if (data.length === 0) {
+                    noResultsDiv.classList.remove('hidden');
+                    return;
+                }
+                noResultsDiv.classList.add('hidden');
+
+                data.forEach(visitor => {
+                    const style = statusStyles[visitor.status];
+                    const row = `
+                        <tr class="bg-white border-b hover:bg-gray-50">
+                            <td class="px-6 py-4">
+                                <div class="flex items-center">
+                                    <div class="h-2.5 w-2.5 rounded-full bg-${style.color}-500 mr-2"></div>
+                                    <span class="px-2 py-1 text-xs font-medium rounded-full ${style.bg} ${style.text}">${visitor.status}</span>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap">${visitor.name}</td>
+                            <td class="px-6 py-4">${visitor.company}</td>
+                            <td class="px-6 py-4">${visitor.profile}</td>
+                            <td class="px-6 py-4">${new Date(visitor.date).toLocaleDateString('fr-FR')}</td>
+                            <td class="px-6 py-4 text-center">
+                                <button onclick="openModal('Fiche Visiteur', 'Affichage de la fiche détaillée pour ${visitor.name}.')" class="font-medium text-blue-600 hover:underline mr-4">Voir Fiche</button>
+                                <button onclick="openModal('Rappel Envoyé', 'Un rappel a été envoyé à ${visitor.name} (${visitor.company}) pour le renouvellement de sa certification.')" class="font-medium text-orange-600 hover:underline">Envoyer Rappel</button>
+                            </td>
+                        </tr>
+                    `;
+                    tableBody.innerHTML += row;
+                });
+            }
+
+            function filterData() {
+                const searchTerm = searchInput.value.toLowerCase();
+                const selectedProfile = profileFilter.value;
+                const selectedStatus = statusFilter.value;
+
+                const filteredData = visitorData.filter(visitor => {
+                    const nameMatch = visitor.name.toLowerCase().includes(searchTerm);
+                    const companyMatch = visitor.company.toLowerCase().includes(searchTerm);
+                    const profileMatch = selectedProfile === 'all' || visitor.profile === selectedProfile;
+                    const statusMatch = selectedStatus === 'all' || visitor.status === selectedStatus;
+
+                    return (nameMatch || companyMatch) && profileMatch && statusMatch;
+                });
+
+                renderTable(filteredData);
+            }
+
+            function updateIndicators() {
+                document.getElementById('trained-today').textContent = '28';
+                document.getElementById('to-renew').textContent = visitorData.filter(v => v.status === 'À Renouveler').length;
+                document.getElementById('expired').textContent = visitorData.filter(v => v.status === 'Expiré').length;
+            }
+
+            // --- INITIALIZATION ---
+            document.getElementById('current-date').textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+            searchInput.addEventListener('input', filterData);
+            profileFilter.addEventListener('change', filterData);
+            statusFilter.addEventListener('change', filterData);
+
+            updateIndicators();
+            renderTable(visitorData);
+        };
+    </script>
+</body>
+</html>
